@@ -345,6 +345,16 @@ function scaledPNG(scale) {
   return [scaled, canvasEl.toDataURL('image/png')];
 }
 
+function triggerDownload(blobURL, fileName) {
+  const newA = document.createElement('a');
+  newA.style.display = 'none';
+  newA.href = blobURL;
+  newA.download = fileName;
+  document.body.append(newA);
+  newA.click(); // This kicks off the download
+  newA.remove(); // The Anchor we just clicked is no longer needed
+}
+
 function dataURLToBlob(dataURL) {
   const [header, base64str] = dataURL.split(','),
     mimeType = header.match(/:(.*?);/)[1],
@@ -363,15 +373,9 @@ function downloadADataURL(dataURL, fileName) {
   }
 
   const blob = dataURLToBlob(dataURL),
-    newBlobURL = URL.createObjectURL(blob),
-    newA = document.createElement('a');
+    newBlobURL = URL.createObjectURL(blob);
   glob.previousBlobURL = newBlobURL;
-  newA.style.display = 'none';
-  newA.href = newBlobURL;
-  newA.download = fileName;
-  document.body.append(newA);
-  newA.click(); // This kicks off the download
-  newA.remove(); // The Anchor we just clicked is no longer needed
+  triggerDownload(newBlobURL, fileName);
 
   // Extra insurance for clearing out large PNG blobs:
   setTimeout(() => URL.revokeObjectURL(newBlobURL), 30000);
@@ -389,7 +393,7 @@ glob.saveDiagramAsPNG = (scale) => {
 function downloadATextFile(txt, name) {
   const textBlob = new Blob([txt], { type: 'text/plain' }),
     tempURL = URL.createObjectURL(textBlob);
-  downloadADataURL(tempURL, name);
+  triggerDownload(tempURL, name);
   URL.revokeObjectURL(tempURL);
 }
 
