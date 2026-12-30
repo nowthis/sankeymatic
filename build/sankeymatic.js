@@ -825,8 +825,10 @@ glob.nudgeColorTheme = (themeKey, move) => {
 function render_sankey(allNodes, allFlows, cfg, numberStyle) {
   // Set up functions and measurements we will need:
 
-  // withUnits: Format a value with the current style.
-  function withUnits(n) { return formatUserData(n, numberStyle); }
+  // txtWithUnits: Format a value with the user's prefix/suffix/separators.
+  // NOTE: Since these strings are added to the SVG output as
+  // *text nodes* -- not HTML -- then they should *not* be escaped here.
+  function txtWithUnits(n) { return formatUserData(n, numberStyle); }
 
   // To measure text sizes, first we make a dummy SVG area the user won't
   // see, with the same size and font details as the real diagram:
@@ -1088,7 +1090,7 @@ function render_sankey(allNodes, allFlows, cfg, numberStyle) {
           || (cfg.labelvalue_appears && cfg.labelvalue_position === 'above'),
       })),
       valObj = {
-        txt: withUnits(n.value),
+        txt: txtWithUnits(n.value),
         weight: cfg.labelvalue_weight,
         size: valueSize,
         newLine: (cfg.labelname_appears && cfg.labelvalue_position === 'below'),
@@ -1299,7 +1301,7 @@ function render_sankey(allNodes, allFlows, cfg, numberStyle) {
     // Everything with this class value will move with the Node when it is
     // dragged:
     n.css_class = `for_${n.dom_id}`; // for_r0, for_r1...
-    n.tooltip = `${n.tipName}:\n${withUnits(n.value)}`;
+    n.tooltip = `${n.tipName}:\n${txtWithUnits(n.value)}`;
     n.opacity = n.opacity || cfg.node_opacity;
 
     // Fill in any missing Node colors. (Flows may inherit from these.)
@@ -1354,7 +1356,7 @@ function render_sankey(allNodes, allFlows, cfg, numberStyle) {
     .forEach((f) => {
     f.dom_id = `flow${f.index}`; // flow0, flow1...
     f.tooltip
-      = `${f.source.tipName} → ${f.target.tipName}: ${withUnits(f.value)}`;
+      = `${f.source.tipName} → ${f.target.tipName}: ${txtWithUnits(f.value)}`;
     // Fill in any missing opacity values and the 'hover' counterparts:
     f.opacity = f.opacity || cfg.flow_opacity;
     // Hover opacity = halfway between the user's opacity and 1.0:
@@ -2886,13 +2888,16 @@ ${escapeHTML(ef.target.logName ?? ef.target.tipName)}${unknownMsg}`
 
   // MARK Post-Render Activity - various stats & message updates.
 
-  // withUnits: Format a value with the current style.
-  function withUnits(n) { return formatUserData(n, numberStyle); }
+  // htmlWithUnits: Format a value with the current style, but escaped
+  // so it can be used in innerHTML calls.
+  function htmlWithUnits(n) {
+    return escapeHTML(formatUserData(n, numberStyle));
+  }
 
   // explainSum: Returns an html string showing the flow amounts which
   // add up to a node's total value in or out.
   function explainSum(n, dir) {
-    const formattedSum = withUnits(n.total[dir]),
+    const formattedSum = htmlWithUnits(n.total[dir]),
       flowGroup = n.flows[dir].filter((f) => !f.isAShadow),
       flowCt = flowGroup.length;
     if (flowCt === 1) { return formattedSum; }
@@ -2901,7 +2906,7 @@ ${escapeHTML(ef.target.logName ?? ef.target.tipName)}${unknownMsg}`
     // target with a tooltip showing the breakdown in descending order.
     const breakdown = flowGroup.map((f) => f.value)
         .sort((a, b) => b - a)
-        .map((v) => withUnits(v))
+        .map((v) => htmlWithUnits(v))
         .join(' + ');
     return `<dfn \
 title="${formattedSum} from ${flowCt} Flows: ${breakdown}"\
@@ -2937,7 +2942,7 @@ title="${formattedSum} from ${flowCt} Flows: ${breakdown}"\
         differences.push({
           name: n.name,
           total: { [IN]: explainSum(n, IN), [OUT]: explainSum(n, OUT) },
-          difference: withUnits(difference),
+          difference: htmlWithUnits(difference),
         });
       }
     } else {
@@ -3001,11 +3006,12 @@ title="${formattedSum} from ${flowCt} Flows: ${breakdown}"\
   if (isSignificant(grandTotal[IN] - grandTotal[OUT])) {
     const gtLt = grandTotal[IN] > grandTotal[OUT] ? '&gt;' : '&lt;';
     totalsMsg
-      += `Total Inputs: <strong>${withUnits(grandTotal[IN])}</strong> ${gtLt}
-Total Outputs: <strong>${withUnits(grandTotal[OUT])}</strong>`;
+      += `Total Inputs: <strong>${htmlWithUnits(grandTotal[IN])}</strong>
+${gtLt}
+Total Outputs: <strong>${htmlWithUnits(grandTotal[OUT])}</strong>`;
   } else {
     totalsMsg += `Total Inputs = Total Outputs =
-<strong>${withUnits(grandTotal[IN])}</strong> &#9989;`;
+<strong>${htmlWithUnits(grandTotal[IN])}</strong> &#9989;`;
   }
   msg.add(totalsMsg, 'total');
 
@@ -3021,14 +3027,17 @@ Total Outputs: <strong>${withUnits(grandTotal[OUT])}</strong>`;
       numberStyle.marks
     ),
     // Show this value using the user's units, but override the number of
-    // decimal places to show 4 digits of precision:
-    unitsPerPixel = formatUserData(
-      maxNodeVal / (tallestNodeHeight || Number.MIN_VALUE),
-      { ...numberStyle, decimalPlaces: 4 }
+    // decimal places to show 4 digits of precision.
+    // Since we're bypassing htmlWithUnits, we have to escape explicitly:
+    unitsPerPixel = escapeHTML(
+      formatUserData(maxNodeVal / (tallestNodeHeight || Number.MIN_VALUE), {
+        ...numberStyle,
+        decimalPlaces: 4,
+      }),
     );
   el('scale_figures').innerHTML
     = `<strong>${unitsPerPixel}</strong> per pixel
-(${withUnits(maxNodeVal)}/${formattedPixelCount}px)`;
+(${htmlWithUnits(maxNodeVal)}/${formattedPixelCount}px)`;
 
   updateResetNodesUI();
 
