@@ -2218,7 +2218,7 @@ style="background-color: ${swRGB};">&nbsp;</span>`
       if (!unquotingResult.success) {
         warnAbout(
           nodeParams.label,
-          `In <code>label</code> for ${thisNode.name}:
+          `In <code>label</code> for ${escapeHTML(thisNode.name)}:
 ${unquotingResult.message}`
         );
       }
